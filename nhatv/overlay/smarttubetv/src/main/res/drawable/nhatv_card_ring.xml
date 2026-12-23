@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Viền sáng quanh ảnh thẻ video đang chọn -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="12dp" />
+    <stroke android:width="3dp" android:color="#FFFFFFFF" />
+    <solid android:color="#00000000" />
+</shape>

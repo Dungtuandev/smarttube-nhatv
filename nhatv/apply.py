@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""
+Áp giao diện "Nhà TV" lên mã nguồn SmartTube gốc (yuliskov/SmartTube).
+
+Cách dùng:  python3 nhatv/apply.py <thư mục SmartTube gốc>
+
+- Chép các file trong nhatv/overlay/ vào mã nguồn.
+- Sửa một số chỗ bằng cách thay đoạn văn bản (mỗi chỗ có "mốc"). Nếu tác giả đổi mã làm mất mốc,
+  script dừng với thông báo rõ ràng để sửa lại bản vá (GitHub Actions sẽ báo lỗi, không build bản hỏng).
+"""
+import os
+import shutil
+import sys
+
+GOC = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else '.')
+DAY = os.path.dirname(os.path.abspath(__file__))
+loi = []
+
+
+def sua(duong_dan, cu, moi, so_lan=1):
+    f = os.path.join(GOC, duong_dan)
+    s = open(f, encoding='utf-8').read()
+    if moi in s:
+        return  # đã áp rồi
+    n = s.count(cu)
+    if n < so_lan:
+        loi.append(f'{duong_dan}: không thấy mốc ({n}/{so_lan}): {cu[:80]!r}')
+        return
+    s = s.replace(cu, moi)
+    open(f, 'w', encoding='utf-8').write(s)
+
+
+# 1. Chép file mới
+for goc, _, files in os.walk(os.path.join(DAY, 'overlay')):
+    for ten in files:
+        nguon = os.path.join(goc, ten)
+        dich = os.path.join(GOC, os.path.relpath(nguon, os.path.join(DAY, 'overlay')))
+        os.makedirs(os.path.dirname(dich), exist_ok=True)
+        shutil.copyfile(nguon, dich)
+
+# 2. Biểu tượng app: dùng lại của bản stable
+st = os.path.join(GOC, 'smarttubetv/src/ststable/res')
+for thu_muc in os.listdir(st):
+    if thu_muc.startswith('mipmap'):
+        shutil.copytree(os.path.join(st, thu_muc), os.path.join(GOC, 'smarttubetv/src/stnhatv/res', thu_muc),
+                        dirs_exist_ok=True)
+
+# 3. Thêm bản dựng (flavor) "stnhatv": app riêng org.smarttube.nhatv, dùng thư viện của bản stable
+sua('smarttubetv/build.gradle',
+    '''        ststable {
+            applicationId "org.smarttube.stable"
+            targetSdkVersion project.properties.compileSdkVersion
+        }''',
+    '''        ststable {
+            applicationId "org.smarttube.stable"
+            targetSdkVersion project.properties.compileSdkVersion
+        }
+        stnhatv {
+            // Nhà TV: giao diện riêng, cài song song với SmartTube gốc
+            applicationId "org.smarttube.nhatv"
+            targetSdkVersion project.properties.compileSdkVersion
+            matchingFallbacks = ['ststable']
+            versionCode defaultConfig.versionCode * 100 + (project.findProperty('nhatvRev') ?: '1').toInteger()
+        }''')
+sua('smarttubetv/build.gradle',
+    'getGradle().getStartParameter().getTaskRequests().toString().contains("Ststable")',
+    '(getGradle().getStartParameter().getTaskRequests().toString().contains("Ststable") || getGradle().getStartParameter().getTaskRequests().toString().contains("Stnhatv"))')
+
+# 4. Nền đổ màu theo ảnh video đang chọn + nền mặc định tối có màu
+UBM = 'smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/common/UriBackgroundManager.java'
+sua(UBM,
+    '''    public void setBackgroundFrom(Video item) {
+        // Selectively change background picture
+    }''',
+    '''    public void setBackgroundFrom(Video item) {
+        // Nhà TV: đổ màu nền theo ảnh video đang chọn
+        if (item != null && mBackgroundManager != null && mBackgroundURI == null) {
+            NhaTvMau.doiTheoAnh(mActivity, mBackgroundManager, item.cardImageUrl);
+        }
+    }''')
+sua(UBM,
+    'mDefaultBackground = ContextCompat.getDrawable(mActivity, Helpers.getThemeAttr(mActivity, R.attr.shelfBackground));',
+    'mDefaultBackground = NhaTvMau.nenGoc(mActivity); // Nhà TV: nền tối có màu')
+
+# 5. Thanh bên: tấm kính mờ bo góc thay cho màu đặc
+HSF = 'leanback-1.0.0/src/main/java/androidx/leanback/app/HeadersSupportFragment.java'
+sua(HSF,
+    '''        if (mBackgroundColorSet) {
+            listView.setBackgroundColor(mBackgroundColor);
+            updateFadingEdgeToBrandColor(mBackgroundColor);
+        } else {''',
+    '''        if (mBackgroundColorSet) {
+            nhatvNenKinh(listView, view);
+        } else {''')
+sua(HSF,
+    '''        if (getVerticalGridView() != null) {
+            getVerticalGridView().setBackgroundColor(mBackgroundColor);
+            updateFadingEdgeToBrandColor(mBackgroundColor);
+        }
+    }''',
+    '''        if (getVerticalGridView() != null && getView() != null) {
+            nhatvNenKinh(getVerticalGridView(), getView());
+        }
+    }
+
+    /** Nhà TV: thanh bên dạng kính mờ, bo góc phải, viền mảnh; bỏ dải mờ ở mép. */
+    private static void nhatvNenKinh(View listView, View goc) {
+        float dp = listView.getResources().getDisplayMetrics().density;
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xD9151724, 0xC20E0F18});
+        g.setCornerRadii(new float[]{0, 0, 28 * dp, 28 * dp, 28 * dp, 28 * dp, 0, 0});
+        g.setStroke(Math.max(1, Math.round(dp)), 0x1FFFFFFF);
+        listView.setBackground(g);
+        View vien = goc.findViewById(R.id.fade_out_edge);
+        if (vien != null) vien.setVisibility(View.GONE);
+    }''')
+
+# 6. Mục thanh bên: viên thuốc đổ màu khi chọn, nền mờ cho mục hiện tại
+IHP = 'smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/IconHeaderItemPresenter.java'
+sua(IHP,
+    '''        View view = inflater.inflate(R.layout.icon_header_item, null);
+        view.setAlpha(mUnselectedAlpha); // Initialize icons to be at half-opacity.''',
+    '''        View view = inflater.inflate(R.layout.icon_header_item, null);
+        // Nhà TV: mục dạng viên thuốc bo tròn
+        mUnselectedAlpha = Math.max(mUnselectedAlpha, 0.7f);
+        float dp = viewGroup.getResources().getDisplayMetrics().density;
+        view.setBackgroundResource(R.drawable.nhatv_header_bg);
+        view.setPadding(Math.round(14 * dp), Math.round(9 * dp), Math.round(14 * dp), Math.round(9 * dp));
+        if (view instanceof android.widget.LinearLayout) {
+            ((android.widget.LinearLayout) view).setGravity(android.view.Gravity.CENTER_VERTICAL);
+        }
+        view.setAlpha(mUnselectedAlpha); // Initialize icons to be at half-opacity.''')
+sua(IHP,
+    '''        holder.view.setAlpha(mUnselectedAlpha + holder.getSelectLevel() *
+                (1.0f - mUnselectedAlpha));''',
+    '''        holder.view.setAlpha(mUnselectedAlpha + holder.getSelectLevel() *
+                (1.0f - mUnselectedAlpha));
+        holder.view.setActivated(holder.getSelectLevel() > 0.5f); // Nhà TV: tô nền mục hiện tại''')
+
+# 7. Thẻ video: bỏ khối nền dưới tiêu đề (chữ nằm thẳng trên nền màu), viền sáng quanh ảnh khi chọn
+VCP = 'smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java'
+sua(VCP,
+    'cardView.setBackgroundColor(mDefaultBackgroundColor); // background is temporarily visible during animations',
+    'cardView.setBackgroundColor(android.graphics.Color.TRANSPARENT); // Nhà TV: thẻ trong suốt')
+sua(VCP,
+    '''        View infoField = view.findViewById(R.id.info_field);
+        if (infoField != null) {
+            infoField.setBackgroundColor(backgroundColor);
+        }''',
+    '''        View infoField = view.findViewById(R.id.info_field);
+        if (infoField != null) {
+            infoField.setBackgroundColor(android.graphics.Color.TRANSPARENT); // Nhà TV
+        }
+        textColor = selected ? 0xFFFFFFFF : 0xB3FFFFFF; // Nhà TV: chữ trắng trên nền màu
+        if (android.os.Build.VERSION.SDK_INT >= 23 && view.getMainImageView() != null) {
+            view.getMainImageView().setForeground(selected
+                    ? androidx.core.content.ContextCompat.getDrawable(view.getContext(), R.drawable.nhatv_card_ring) : null);
+        }''')
+
+if loi:
+    print('KHÔNG ÁP ĐƯỢC BẢN VÁ (mã gốc đã đổi):')
+    for l in loi:
+        print(' -', l)
+    sys.exit(1)
+
+# Thêm import NhaTvMau nếu cần (cùng package nên không cần) – kiểm tra cuối
+print('Đã áp giao diện Nhà TV vào', GOC)

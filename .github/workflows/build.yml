@@ -1,0 +1,124 @@
+# Tự build "SmartTube Nhà TV": lấy bản ổn định mới nhất của tác giả (yuliskov/SmartTube),
+# áp giao diện Nhà TV (nhatv/apply.py), ký bằng khóa riêng, đăng lên Releases.
+# App trên TV box tự kiểm tra file smarttube_nhatv.json ở release "latest" để cập nhật.
+name: Build SmartTube Nha TV
+
+on:
+  schedule:
+    - cron: '17 20 * * *'   # 03:17 sáng giờ Việt Nam, mỗi ngày
+  workflow_dispatch:
+    inputs:
+      ep_build:
+        description: 'Build lại kể cả khi không có gì mới'
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ['nhatv/**', '.github/workflows/build.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-nhatv
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Tìm bản ổn định mới nhất của tác giả
+        id: ban
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(git ls-remote --tags https://github.com/yuliskov/SmartTube | grep -oE 'refs/tags/[0-9]+\.[0-9]+s$' | sed 's#refs/tags/##' | sort -V | tail -1)
+          REV=$(git rev-list --count HEAD -- nhatv)
+          [ "$REV" -gt 99 ] && REV=99
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "rev=$REV" >> $GITHUB_OUTPUT
+          echo "ver=${TAG%s}" >> $GITHUB_OUTPUT
+          MOI="nhatv-${TAG%s}-r$REV"
+          echo "phat_hanh=$MOI" >> $GITHUB_OUTPUT
+          if gh release view "$MOI" >/dev/null 2>&1 && [ "${{ inputs.ep_build }}" != "true" ]; then
+            echo "Đã có $MOI → bỏ qua"; echo "bo_qua=1" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Tải mã nguồn SmartTube ${{ steps.ban.outputs.tag }}
+        if: steps.ban.outputs.bo_qua != '1'
+        run: git clone --depth 1 --branch "${{ steps.ban.outputs.tag }}" --recurse-submodules --shallow-submodules https://github.com/yuliskov/SmartTube goc
+
+      - name: Áp giao diện Nhà TV
+        if: steps.ban.outputs.bo_qua != '1'
+        run: python3 nhatv/apply.py goc
+
+      - uses: actions/setup-java@v4
+        if: steps.ban.outputs.bo_qua != '1'
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Khóa ký app
+        if: steps.ban.outputs.bo_qua != '1'
+        env:
+          KS: ${{ secrets.NHATV_KEYSTORE_B64 }}
+          MK: ${{ secrets.NHATV_KEY_PASS }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$MK" ]; then echo "::error::Thiếu secrets NHATV_KEYSTORE_B64 / NHATV_KEY_PASS"; exit 1; fi
+          echo "$KS" | base64 -d > goc/nhatv.p12
+          printf 'storeFile=../nhatv.p12\nstorePassword=%s\nkeyAlias=nhatv\nkeyPassword=%s\n' "$MK" "$MK" > goc/keystore.properties
+
+      - name: Build
+        if: steps.ban.outputs.bo_qua != '1'
+        working-directory: goc
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;30.0.3" "platforms;android-34" > /dev/null || true
+          chmod +x gradlew
+          ./gradlew --no-daemon :smarttubetv:assembleStnhatvRelease -PnhatvRev=${{ steps.ban.outputs.rev }} -x lint
+
+      - name: Gom file + tạo smarttube_nhatv.json
+        if: steps.ban.outputs.bo_qua != '1'
+        run: |
+          mkdir ra
+          for abi in armeabi-v7a arm64-v8a; do
+            f=$(find goc/smarttubetv/build/outputs/apk/stnhatv/release -name "*_${abi}.apk" | head -1)
+            cp "$f" "ra/smarttube_nhatv_${abi}.apk"
+          done
+          VC=$(( $(grep -oE 'versionCode [0-9]+' goc/smarttubetv/build.gradle | head -1 | awk '{print $2}') * 100 + ${{ steps.ban.outputs.rev }} ))
+          python3 - "$VC" "${{ steps.ban.outputs.ver }}" <<'PY'
+          import json, sys, urllib.request
+          vc, ver = int(sys.argv[1]), sys.argv[2]
+          goc = {}
+          try:
+              goc = json.load(urllib.request.urlopen('https://github.com/yuliskov/SmartTubeNext/releases/download/latest/smarttube_stable2.json', timeout=30))
+          except Exception:
+              pass
+          nhat = (goc.get(ver) or {}).get('changelog', [])
+          url = 'https://github.com/Dungtuandev/smarttube-nhatv/releases/download/latest/'
+          m = {
+              'package': {
+                  'downloadUrlList': [url + 'smarttube_nhatv_armeabi-v7a.apk'],
+                  'downloadUrlList_armeabi-v7a': [url + 'smarttube_nhatv_armeabi-v7a.apk'],
+                  'downloadUrlList_arm64-v8a': [url + 'smarttube_nhatv_arm64-v8a.apk'],
+              },
+              ver: {'versionCode': vc, 'changelog': ['Giao diện Nhà TV, theo SmartTube ' + ver] + nhat},
+          }
+          json.dump(m, open('ra/smarttube_nhatv.json', 'w'), ensure_ascii=False, indent=2)
+          PY
+          ls -la ra; cat ra/smarttube_nhatv.json
+
+      - name: Đăng Releases
+        if: steps.ban.outputs.bo_qua != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          T="${{ steps.ban.outputs.phat_hanh }}"
+          gh release create "$T" ra/*.apk --title "SmartTube Nhà TV ${{ steps.ban.outputs.ver }} (r${{ steps.ban.outputs.rev }})" \
+            --notes "Theo SmartTube ${{ steps.ban.outputs.tag }} + giao diện Nhà TV (nhatv/)." || true
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Bản mới nhất" --notes "Luôn trỏ tới bản mới nhất. App tự cập nhật đọc smarttube_nhatv.json ở đây." --latest
+          gh release upload latest ra/* --clobber

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bản Nhà TV tự cập nhật từ repo riêng (GitHub Actions build lại mỗi khi tác giả ra bản ổn định mới) -->
+    <string-array name="update_urls">
+        <item>https://github.com/Dungtuandev/smarttube-nhatv/releases/download/latest/smarttube_nhatv.json</item>
+    </string-array>
+</resources>
