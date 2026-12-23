@@ -17,16 +17,18 @@ import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
  * - Trình phát: chỉ giữ nút hay dùng (phát/dừng, trước/sau, tốc độ, chất lượng, kênh, thích/không thích, phụ đề);
  *   bỏ dòng thông số "1080/30/VP9", đồng hồ + ngày, "Còn lại".
  * - Trang chủ: ẩn video đã xem và danh sách phát kết hợp → toàn video mới.
+ * - Tắt SponsorBlock (các đoạn xanh/vàng trên thanh tua bị tự bỏ qua) → video phát liền mạch.
  * Chạy khi màn hình đầu tiên hiện ra (lúc đó app đã khởi tạo xong dữ liệu).
  */
 public final class NhaTvCaiDat {
     private static final String KHOA = "cai_dat_gon_v1";
+    private static final String KHOA_SB = "tat_sponsor_v1";
 
     private NhaTvCaiDat() { }
 
     public static void dangKy(final Application app) {
         final SharedPreferences sp = app.getSharedPreferences("nhatv", Context.MODE_PRIVATE);
-        if (sp.getBoolean(KHOA, false)) return;
+        if (sp.getBoolean(KHOA, false) && sp.getBoolean(KHOA_SB, false)) return;
         app.registerActivityLifecycleCallbacks(new Theo(app, sp));
     }
 
@@ -47,8 +49,9 @@ public final class NhaTvCaiDat {
             new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    ap(app);
-                    sp.edit().putBoolean(KHOA, true).apply();
+                    if (!sp.getBoolean(KHOA, false)) ap(app);
+                    if (!sp.getBoolean(KHOA_SB, false)) tatSponsorBlock(app);
+                    sp.edit().putBoolean(KHOA, true).putBoolean(KHOA_SB, true).apply();
                     app.unregisterActivityLifecycleCallbacks(Theo.this);
                 }
             }, 1500);
@@ -60,6 +63,13 @@ public final class NhaTvCaiDat {
         @Override public void onActivityStopped(Activity a) { }
         @Override public void onActivitySaveInstanceState(Activity a, Bundle b) { }
         @Override public void onActivityDestroyed(Activity a) { }
+    }
+
+    static void tatSponsorBlock(Context c) {
+        try {
+            com.liskovsoft.smartyoutubetv2.common.prefs.SponsorBlockData.instance(c).setSponsorBlockEnabled(false);
+        } catch (Throwable ignored) {
+        }
     }
 
     static void ap(Context c) {
