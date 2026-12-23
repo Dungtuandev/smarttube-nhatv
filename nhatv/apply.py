@@ -158,6 +158,19 @@ sua(VCP,
                     ? androidx.core.content.ContextCompat.getDrawable(view.getContext(), R.drawable.nhatv_card_ring) : null);
         }''')
 
+# 8. google-services.json: thêm mục cho gói org.smarttube.nhatv (chép từ bản stable)
+import copy
+import json
+gs = os.path.join(GOC, 'smarttubetv/google-services.json')
+if os.path.isfile(gs):
+    d = json.load(open(gs, encoding='utf-8'))
+    ten = [c['client_info']['android_client_info']['package_name'] for c in d.get('client', [])]
+    if 'org.smarttube.nhatv' not in ten and 'org.smarttube.stable' in ten:
+        moi = copy.deepcopy(d['client'][ten.index('org.smarttube.stable')])
+        moi['client_info']['android_client_info']['package_name'] = 'org.smarttube.nhatv'
+        d['client'].append(moi)
+        json.dump(d, open(gs, 'w', encoding='utf-8'), indent=2)
+
 if loi:
     print('KHÔNG ÁP ĐƯỢC BẢN VÁ (mã gốc đã đổi):')
     for l in loi:
