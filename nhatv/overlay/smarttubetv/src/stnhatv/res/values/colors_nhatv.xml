@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Nút điều khiển khi phát: vòng tròn trắng khi chọn (biểu tượng đổi sang màu tối) -->
+    <color name="lb_control_button_color">#F2FFFFFF</color>
+</resources>

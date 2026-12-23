@@ -166,6 +166,98 @@ sua('smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/Custo
     '        super(ViewUtil.FOCUS_ZOOM_FACTOR, ViewUtil.FOCUS_DIMMER_ENABLED);\n\n        mLayoutResId = layoutResId;',
     '        super(ViewUtil.FOCUS_ZOOM_FACTOR, ViewUtil.FOCUS_DIMMER_ENABLED);\n        setShadowEnabled(false); // Nhà TV\n\n        mLayoutResId = layoutResId;')
 
+# 7c. Phông chữ Be Vietnam Pro cho cả app (nạp ngay khi app khởi động)
+sua('smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/main/MainApplication.java',
+    '    public void onCreate() {\n        super.onCreate();\n',
+    '    public void onCreate() {\n        super.onCreate();\n        com.liskovsoft.smartyoutubetv2.tv.ui.common.NhaTvFont.ap(this); // Nhà TV: phông chữ\n')
+
+# 7c. Phông chữ: bỏ Roboto Condensed (chữ hẹp, nhìn chán) → Roboto thường như YouTube; tiêu đề đậm vừa (medium)
+LBV = 'leanback-1.0.0/src/main/res/values/values.xml'
+sua(LBV,
+    '''    <style name="TextAppearance.Leanback" parent="TextAppearance.LeanbackBase">
+        <!-- Any text appearance overrides go here. -->
+        <item name="android:fontFamily">sans-serif-condensed</item>''',
+    '''    <style name="TextAppearance.Leanback" parent="TextAppearance.LeanbackBase">
+        <!-- Any text appearance overrides go here. -->
+        <item name="android:fontFamily">sans-serif</item><!-- Nhà TV -->''')
+sua(LBV,
+    '''    <style name="TextAppearance.Leanback.Header" parent="TextAppearance.Leanback">
+        <item name="android:textSize">@dimen/lb_browse_header_text_size</item>''',
+    '''    <style name="TextAppearance.Leanback.Header" parent="TextAppearance.Leanback">
+        <item name="android:fontFamily">sans-serif-medium</item><!-- Nhà TV -->
+        <item name="android:textSize">@dimen/lb_browse_header_text_size</item>''')
+sua(LBV,
+    '''    <style name="TextAppearance.Leanback.ImageCardView.Title">
+        <item name="android:textColor">@color/lb_basic_card_title_text_color</item>''',
+    '''    <style name="TextAppearance.Leanback.ImageCardView.Title">
+        <item name="android:fontFamily">sans-serif-medium</item><!-- Nhà TV -->
+        <item name="android:textColor">@color/lb_basic_card_title_text_color</item>''')
+f_the = os.path.join(GOC, 'smarttubetv/src/main/res/layout/lb_video_card_view.xml')
+if os.path.isfile(f_the):
+    t = open(f_the, encoding='utf-8').read()
+    t = t.replace('android:fontFamily="sans-serif-condensed"', 'android:fontFamily="sans-serif-medium"', 1)
+    t = t.replace('android:fontFamily="sans-serif-condensed"', 'android:fontFamily="sans-serif"')
+    open(f_the, 'w', encoding='utf-8').write(t)
+
+# 9. Giao diện phát video
+#  9a. Nền mờ khi hiện điều khiển: trong suốt phía trên → tối phía dưới (thay lớp đen phủ đều)
+sua('leanback-1.0.0/src/main/java/androidx/leanback/app/PlaybackSupportFragment.java',
+    '            mBackgroundView.setBackground(new ColorDrawable(color));',
+    '            if (color == Color.TRANSPARENT) {\n'
+    '                mBackgroundView.setBackground(new ColorDrawable(color));\n'
+    '            } else {\n'
+    '                // Nhà TV: video vẫn thấy rõ phía trên, phía dưới tối để chữ/nút dễ đọc\n'
+    '                mBackgroundView.setBackground(new android.graphics.drawable.GradientDrawable(\n'
+    '                        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,\n'
+    '                        new int[]{0x26000000, 0x59000000, 0xD9000000}));\n'
+    '            }')
+#  9b. Thanh tiến trình: rãnh trắng mờ, phần đã xem đổ màu đỏ sang hồng, nút tròn trắng
+SB = 'smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/misc/SeekBar.java'
+sua(SB,
+    '        mBackgroundPaint.setColor(Color.GRAY);\n        mSecondProgressPaint.setColor(Color.LTGRAY);',
+    '        mBackgroundPaint.setColor(0x40FFFFFF); // Nhà TV\n        mSecondProgressPaint.setColor(0x73FFFFFF); // Nhà TV')
+sua(SB,
+    '        canvas.drawRoundRect(mProgressRect, radius, radius, mProgressPaint);',
+    '        if (mProgressRect.right > mProgressRect.left && mProgressPaint.getColor() == Color.RED) {\n'
+    '            // Nhà TV: đổ màu đỏ sang hồng\n'
+    '            mProgressPaint.setShader(new android.graphics.LinearGradient(mBackgroundRect.left, 0, mBackgroundRect.right, 0,\n'
+    '                    0xFFFF1744, 0xFFFF4D9D, android.graphics.Shader.TileMode.CLAMP));\n'
+    '        } else {\n'
+    '            mProgressPaint.setShader(null);\n'
+    '        }\n'
+    '        canvas.drawRoundRect(mProgressRect, radius, radius, mProgressPaint);')
+#  9c. Nút điều khiển: khi chọn = vòng tròn trắng, biểu tượng đổi màu tối (kiểu YouTube TV)
+sua('leanback-1.0.0/src/main/java/androidx/leanback/widget/ControlButtonPresenterSelector.java',
+    '            View v = LayoutInflater.from(parent.getContext())\n'
+    '                    .inflate(mLayoutResourceId, parent, false);\n'
+    '            return new ActionViewHolder(v);',
+    '            View v = LayoutInflater.from(parent.getContext())\n'
+    '                    .inflate(mLayoutResourceId, parent, false);\n'
+    '            final ActionViewHolder vh = new ActionViewHolder(v);\n'
+    '            if (vh.mFocusableView != null && vh.mIcon != null) {\n'
+    '                // Nhà TV: biểu tượng tối trên nền trắng khi được chọn (ảnh kênh giữ nguyên màu)\n'
+    '                vh.mFocusableView.setOnFocusChangeListener(new View.OnFocusChangeListener() {\n'
+    '                    @Override\n'
+    '                    public void onFocusChange(View x, boolean co) {\n'
+    '                        android.graphics.drawable.Drawable d = vh.mIcon.getDrawable();\n'
+    '                        if (co && !(d instanceof android.graphics.drawable.BitmapDrawable)) {\n'
+    '                            vh.mIcon.setColorFilter(0xFF111318, android.graphics.PorterDuff.Mode.SRC_IN);\n'
+    '                        } else {\n'
+    '                            vh.mIcon.clearColorFilter();\n'
+    '                        }\n'
+    '                    }\n'
+    '                });\n'
+    '            }\n'
+    '            return vh;')
+#  9d. Tên video khi phát: chữ đậm vừa thay vì chữ mảnh
+f_lbv = os.path.join(GOC, LBV)
+t = open(f_lbv, encoding='utf-8').read()
+i = t.find('<style name="TextAppearance.Leanback.DetailsDescriptionTitle">')
+if i >= 0:
+    j = t.find('</style>', i)
+    t = t[:i] + t[i:j].replace('sans-serif-light', 'sans-serif-medium') + t[j:]
+    open(f_lbv, 'w', encoding='utf-8').write(t)
+
 # 8. google-services.json: thêm mục cho gói org.smarttube.nhatv (chép từ bản stable)
 import copy
 import json
