@@ -158,6 +158,14 @@ sua(VCP,
                     ? androidx.core.content.ContextCompat.getDrawable(view.getContext(), R.drawable.nhatv_card_ring) : null);
         }''')
 
+# 7b. Tắt bóng đổ dưới thẻ (thẻ trong suốt nên bóng lộ thành khối tối; tắt cũng nhẹ máy hơn)
+sua('smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/CustomListRowPresenter.java',
+    '        super(ViewUtil.FOCUS_ZOOM_FACTOR, ViewUtil.FOCUS_DIMMER_ENABLED);\n        setSelectEffectEnabled',
+    '        super(ViewUtil.FOCUS_ZOOM_FACTOR, ViewUtil.FOCUS_DIMMER_ENABLED);\n        setShadowEnabled(false); // Nhà TV\n        setSelectEffectEnabled')
+sua('smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/CustomVerticalGridPresenter.java',
+    '        super(ViewUtil.FOCUS_ZOOM_FACTOR, ViewUtil.FOCUS_DIMMER_ENABLED);\n\n        mLayoutResId = layoutResId;',
+    '        super(ViewUtil.FOCUS_ZOOM_FACTOR, ViewUtil.FOCUS_DIMMER_ENABLED);\n        setShadowEnabled(false); // Nhà TV\n\n        mLayoutResId = layoutResId;')
+
 # 8. google-services.json: thêm mục cho gói org.smarttube.nhatv (chép từ bản stable)
 import copy
 import json

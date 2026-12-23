@@ -85,7 +85,7 @@ public final class NhaTvMau {
         if (mau == sMauHienTai) return;
         sMauHienTai = mau;
         try {
-            bm.setDrawable(veNen(a, mau, 0.62f));
+            bm.setDrawable(veNen(a, mau, 0.75f));
         } catch (Throwable ignored) {
         }
     }
@@ -109,8 +109,8 @@ public final class NhaTvMau {
         if (tong < 1e-3) return MAU_MAC_DINH;
         float h = (float) Math.toDegrees(Math.atan2(y, x));
         if (h < 0) h += 360;
-        float sat = (float) Math.min(0.9, Math.max(0.45, s / tong + 0.15));
-        float val = (float) Math.min(0.95, Math.max(0.6, v / tong));
+        float sat = (float) Math.min(0.95, Math.max(0.55, s / tong + 0.25));
+        float val = (float) Math.min(1.0, Math.max(0.7, v / tong + 0.1));
         return Color.HSVToColor(new float[]{h, sat, val});
     }
 
