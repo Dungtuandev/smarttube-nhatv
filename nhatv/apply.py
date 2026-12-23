@@ -169,7 +169,8 @@ sua('smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/Custo
 # 7c. Phông chữ Be Vietnam Pro cho cả app (nạp ngay khi app khởi động)
 sua('smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/main/MainApplication.java',
     '    public void onCreate() {\n        super.onCreate();\n',
-    '    public void onCreate() {\n        super.onCreate();\n        com.liskovsoft.smartyoutubetv2.tv.ui.common.NhaTvFont.ap(this); // Nhà TV: phông chữ\n')
+    '    public void onCreate() {\n        super.onCreate();\n        com.liskovsoft.smartyoutubetv2.tv.ui.common.NhaTvFont.ap(this); // Nhà TV: phông chữ\n'
+    '        com.liskovsoft.smartyoutubetv2.common.nhatv.NhaTvCaiDat.dangKy(this); // Nhà TV: cài đặt gọn mặc định\n')
 
 # 7c. Phông chữ: bỏ Roboto Condensed (chữ hẹp, nhìn chán) → Roboto thường như YouTube; tiêu đề đậm vừa (medium)
 LBV = 'leanback-1.0.0/src/main/res/values/values.xml'
