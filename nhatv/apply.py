@@ -42,8 +42,12 @@ for goc, _, files in os.walk(os.path.join(DAY, 'overlay')):
 st = os.path.join(GOC, 'smarttubetv/src/ststable/res')
 for thu_muc in os.listdir(st):
     if thu_muc.startswith('mipmap'):
-        shutil.copytree(os.path.join(st, thu_muc), os.path.join(GOC, 'smarttubetv/src/stnhatv/res', thu_muc),
-                        dirs_exist_ok=True)
+        for ten in os.listdir(os.path.join(st, thu_muc)):
+            dich = os.path.join(GOC, 'smarttubetv/src/stnhatv/res', thu_muc, ten)
+            if os.path.exists(os.path.join(DAY, 'overlay/smarttubetv/src/stnhatv/res', thu_muc, ten)):
+                continue  # bản Nhà TV có ảnh riêng (vd. bỏ logo "S")
+            os.makedirs(os.path.dirname(dich), exist_ok=True)
+            shutil.copyfile(os.path.join(st, thu_muc, ten), dich)
 
 # 3. Thêm bản dựng (flavor) "stnhatv": app riêng org.smarttube.nhatv, dùng thư viện của bản stable
 sua('smarttubetv/build.gradle',
@@ -258,6 +262,26 @@ if i >= 0:
     j = t.find('</style>', i)
     t = t[:i] + t[i:j].replace('sans-serif-light', 'sans-serif-medium') + t[j:]
     open(f_lbv, 'w', encoding='utf-8').write(t)
+
+# 10. Menu / bảng cài đặt hiện đại: tấm kính tối bo góc, mục chọn là viên thuốc đổ màu; tiêu đề không còn dải màu đặc
+for ten in ['leanback_preference_fragment.xml', 'leanback_list_preference_fragment.xml', 'chat_preference_fragment.xml',
+            'leanback_preference.xml', 'leanback_list_preference_item_single.xml', 'leanback_list_preference_item_multi.xml',
+            'dialog_list_preference_item_multi.xml']:
+    f = os.path.join(GOC, 'smarttubetv/src/main/res/layout', ten)
+    if not os.path.isfile(f):
+        continue
+    t = open(f, encoding='utf-8').read()
+    t = t.replace('android:background="@color/lb_preference_decor_list_background"', 'android:background="@drawable/nhatv_panel_bg"')
+    t = t.replace('android:background="?attr/defaultBrandColor"', 'android:background="@android:color/transparent"')
+    t = t.replace('android:elevation="@dimen/lb_preference_decor_title_container_elevation"', 'android:elevation="0dp"')
+    t = t.replace('android:background="?android:attr/selectableItemBackground"', 'android:background="@drawable/nhatv_item_bg"')
+    open(f, 'w', encoding='utf-8').write(t)
+
+# 11. Chuyển cảnh mượt giữa các màn (trước đây tắt hẳn → giật cục)
+f = os.path.join(GOC, 'smarttubetv/src/main/res/values/styles.xml')
+t = open(f, encoding='utf-8').read()
+t = t.replace('<item name="android:windowAnimationStyle">@null</item>', '<item name="android:windowAnimationStyle">@style/NhaTvChuyenCanh</item>')
+open(f, 'w', encoding='utf-8').write(t)
 
 # 8. google-services.json: thêm mục cho gói org.smarttube.nhatv (chép từ bản stable)
 import copy

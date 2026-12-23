@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Nhà TV: chuyển cảnh mượt giữa các màn (thay cho chuyển cảnh tắt hẳn) -->
+    <style name="NhaTvChuyenCanh" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/nhatv_vao</item>
+        <item name="android:activityOpenExitAnimation">@anim/nhatv_mo_ra</item>
+        <item name="android:activityCloseEnterAnimation">@anim/nhatv_tro_lai</item>
+        <item name="android:activityCloseExitAnimation">@anim/nhatv_dong</item>
+        <item name="android:taskOpenEnterAnimation">@anim/nhatv_vao</item>
+        <item name="android:taskOpenExitAnimation">@anim/nhatv_mo_ra</item>
+        <item name="android:taskCloseEnterAnimation">@anim/nhatv_tro_lai</item>
+        <item name="android:taskCloseExitAnimation">@anim/nhatv_dong</item>
+    </style>
+</resources>
